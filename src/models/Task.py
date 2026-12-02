@@ -1,8 +1,8 @@
 
 
-import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
+import uuid
 
 
 @dataclass
@@ -27,6 +27,12 @@ class Task:
 
     def mark_incomplete(self):
         self.completed = False
+
+    def set_due_date(self, date: str):
+        if date:
+            datetime.strptime(date, "%Y-%m-%d")
+
+        self.due_date = date
 
     def to_dict(self):
 

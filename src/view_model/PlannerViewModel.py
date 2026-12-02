@@ -3,6 +3,7 @@
 import copy
 import queue
 import threading
+from datetime import datetime
 
 from models.Planner import Planner
 from models.Task import Task
@@ -80,15 +81,26 @@ class PlannerViewModel:
     # -------------------------
 
     def add_task(
-        self,
-        title,
-        description="",
-        due_date="",
-        priority="Medium"
+            self,
+            title,
+            description="",
+            due_date="",
+            priority="Medium"
     ):
 
         if not title.strip():
             return False
+
+        # Validate date if provided.
+        if due_date:
+            try:
+                datetime.strptime(due_date, "%Y-%m-%d")
+            except ValueError:
+                self.events.put((
+                    "error",
+                    "Invalid date. Use YYYY-MM-DD."
+                ))
+                return False
 
         task = Task(
             title=title.strip(),
@@ -104,6 +116,22 @@ class PlannerViewModel:
         self.events.put(("updated", None))
 
         return True
+
+    def set_task_completed(self, task_id, completed):
+
+        with self.lock:
+            task = self.planner.get_task(task_id)
+
+            if task is None:
+                return
+
+            if completed:
+                task.mark_completed()
+            else:
+                task.mark_incomplete()
+
+        self.save_data()
+        self.events.put(("updated", None))
 
     def delete_task(self, task_id):
 

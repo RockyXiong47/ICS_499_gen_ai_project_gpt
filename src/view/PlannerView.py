@@ -1,5 +1,6 @@
 import queue
 
+import tkinter as tk
 import customtkinter as ctk
 
 
@@ -56,6 +57,17 @@ class PlannerView(ctk.CTk):
         )
 
         self.description_input.pack(
+            fill="x",
+            padx=10,
+            pady=10
+        )
+
+        self.date_input = ctk.CTkEntry(
+            self.input_frame,
+            placeholder_text="Due date (YYYY-MM-DD)"
+        )
+
+        self.date_input.pack(
             fill="x",
             padx=10,
             pady=10
@@ -119,8 +131,16 @@ class PlannerView(ctk.CTk):
             self.task_input.delete(0, "end")
             self.description_input.delete(0, "end")
 
+    def set_task_completed(self, task_id, completed):
+
+        self.view_model.set_task_completed(
+            task_id,
+            completed
+        )
+
     def refresh_tasks(self):
 
+        # Remove previous task widgets.
         for widget in self.task_frame.winfo_children():
             widget.destroy()
 
@@ -135,35 +155,56 @@ class PlannerView(ctk.CTk):
                 pady=5
             )
 
-            title = task.title
-
-            if task.completed:
-                title = "[COMPLETED] " + title
-
-            label = ctk.CTkLabel(
-                frame,
-                text=f"{title} | {task.priority}"
+            # Checkbox state.
+            completed_var = tk.BooleanVar(
+                value=task.completed
             )
 
-            label.pack(
+            checkbox = ctk.CTkCheckBox(
+                frame,
+                text="",
+                variable=completed_var,
+                onvalue=True,
+                offvalue=False,
+                width=25,
+                command=lambda tid=task.task_id,
+                               var=completed_var:
+                self.set_task_completed(tid, var.get())
+            )
+
+            checkbox.pack(
                 side="left",
                 padx=10,
                 pady=10
             )
 
-            complete_button = ctk.CTkButton(
+            # Task information.
+            task_text = task.title
+
+            if task.completed:
+                task_text = f"✓ {task_text}"
+
+            if task.due_date:
+                task_text += f" | Due: {task.due_date}"
+            else:
+                task_text += " | No deadline"
+
+            task_text += f" | {task.priority}"
+
+            label = ctk.CTkLabel(
                 frame,
-                text="Undo" if task.completed else "Complete",
-                width=90,
-                command=lambda tid=task.task_id:
-                    self.toggle_complete(tid)
+                text=task_text,
+                anchor="w"
             )
 
-            complete_button.pack(
-                side="right",
+            label.pack(
+                side="left",
+                fill="x",
+                expand=True,
                 padx=5
             )
 
+            # Delete button.
             delete_button = ctk.CTkButton(
                 frame,
                 text="Delete",
@@ -171,16 +212,24 @@ class PlannerView(ctk.CTk):
                 fg_color="#B22222",
                 hover_color="#8B0000",
                 command=lambda tid=task.task_id:
-                    self.delete_task(tid)
+                self.delete_task(tid)
             )
 
             delete_button.pack(
                 side="right",
-                padx=5
+                padx=10
             )
 
+        completed_count = sum(
+            1 for task in tasks if task.completed
+        )
+
         self.status_label.configure(
-            text=f"Total tasks: {len(tasks)}"
+            text=(
+                f"Total: {len(tasks)} | "
+                f"Completed: {completed_count} | "
+                f"Pending: {len(tasks) - completed_count}"
+            )
         )
 
     def toggle_complete(self, task_id):
