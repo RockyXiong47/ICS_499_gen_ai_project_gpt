@@ -2,7 +2,8 @@ import queue
 
 import tkinter as tk
 import customtkinter as ctk
-
+from tkinter import messagebox
+from datetime import datetime
 
 class PlannerView(ctk.CTk):
 
@@ -138,6 +139,52 @@ class PlannerView(ctk.CTk):
             completed
         )
 
+    def show_description(self, task):
+
+        description_window = ctk.CTkToplevel(self)
+
+        description_window.title("Task Description")
+        description_window.geometry("450x350")
+
+        description_window.transient(self)
+
+        title_label = ctk.CTkLabel(
+            description_window,
+            text=task.title,
+            font=("Arial", 20, "bold")
+        )
+
+        title_label.pack(pady=15)
+
+        description_text = ctk.CTkTextbox(
+            description_window,
+            wrap="word",
+            width=400,
+            height=220
+        )
+
+        description_text.pack(
+            padx=15,
+            pady=10,
+            fill="both",
+            expand=True
+        )
+
+        description_text.insert(
+            "1.0",
+            task.description or "No description provided."
+        )
+
+        description_text.configure(state="disabled")
+
+        close_button = ctk.CTkButton(
+            description_window,
+            text="Close",
+            command=description_window.destroy
+        )
+
+        close_button.pack(pady=10)
+
     def refresh_tasks(self):
 
         # Remove previous task widgets.
@@ -148,87 +195,227 @@ class PlannerView(ctk.CTk):
 
         for task in tasks:
 
-            frame = ctk.CTkFrame(self.task_frame)
-            frame.pack(
-                fill="x",
-                padx=5,
-                pady=5
+            # Main task card.
+            card = ctk.CTkFrame(
+                self.task_frame,
+                corner_radius=10
             )
 
-            # Checkbox state.
+            card.pack(
+                fill="x",
+                padx=5,
+                pady=6
+            )
+
+            # -------------------------
+            # Header: Checkbox and title
+            # -------------------------
+
+            header = ctk.CTkFrame(
+                card,
+                fg_color="transparent"
+            )
+
+            header.pack(
+                fill="x",
+                padx=12,
+                pady=(10, 5)
+            )
+
             completed_var = tk.BooleanVar(
                 value=task.completed
             )
 
             checkbox = ctk.CTkCheckBox(
-                frame,
+                header,
                 text="",
                 variable=completed_var,
-                onvalue=True,
-                offvalue=False,
                 width=25,
                 command=lambda tid=task.task_id,
                                var=completed_var:
                 self.set_task_completed(tid, var.get())
             )
 
-            checkbox.pack(
-                side="left",
-                padx=10,
-                pady=10
-            )
+            checkbox.pack(side="left", padx=(0, 8))
 
-            # Task information.
-            task_text = task.title
-
-            if task.completed:
-                task_text = f"✓ {task_text}"
-
-            if task.due_date:
-                task_text += f" | Due: {task.due_date}"
-            else:
-                task_text += " | No deadline"
-
-            task_text += f" | {task.priority}"
-
-            label = ctk.CTkLabel(
-                frame,
-                text=task_text,
+            title_label = ctk.CTkLabel(
+                header,
+                text=task.title,
+                font=("Arial", 16, "bold"),
                 anchor="w"
             )
 
-            label.pack(
+            title_label.pack(
+                side="left",
+                fill="x",
+                expand=True
+            )
+
+            status = "Completed" if task.completed else "Pending"
+
+            status_label = ctk.CTkLabel(
+                header,
+                text=status,
+                text_color="#4CAF50" if task.completed else "#E0A030"
+            )
+
+            status_label.pack(side="right", padx=5)
+
+            # -------------------------
+            # Description preview
+            # -------------------------
+
+            description = task.description or "No description provided."
+
+            description_label = ctk.CTkLabel(
+                card,
+                text=description,
+                font=("Arial", 12),
+                text_color="gray",
+                anchor="w",
+                justify="left",
+                wraplength=650
+            )
+
+            description_label.pack(
+                fill="x",
+                padx=45,
+                pady=5
+            )
+
+            # -------------------------
+            # Date and priority categories
+            # -------------------------
+
+            details_frame = ctk.CTkFrame(
+                card,
+                fg_color="transparent"
+            )
+
+            details_frame.pack(
+                fill="x",
+                padx=40,
+                pady=8
+            )
+
+            # Due date category.
+            date_frame = ctk.CTkFrame(details_frame)
+
+            date_frame.pack(
                 side="left",
                 fill="x",
                 expand=True,
-                padx=5
+                padx=(0, 5)
             )
 
-            # Delete button.
+            ctk.CTkLabel(
+                date_frame,
+                text="DUE DATE",
+                font=("Arial", 10, "bold"),
+                text_color="gray"
+            ).pack(padx=10, pady=(5, 0), anchor="w")
+
+            formatted_date = "No deadline"
+
+            if task.due_date:
+                try:
+                    formatted_date = datetime.strptime(
+                        task.due_date,
+                        "%Y-%m-%d"
+                    ).strftime("%B %d, %Y")
+                except ValueError:
+                    formatted_date = task.due_date
+
+            ctk.CTkLabel(
+                date_frame,
+                text=formatted_date,
+                font=("Arial", 12)
+            ).pack(padx=10, pady=(0, 5), anchor="w")
+
+            # Priority category.
+            priority_frame = ctk.CTkFrame(details_frame)
+
+            priority_frame.pack(
+                side="left",
+                fill="x",
+                expand=True,
+                padx=(5, 0)
+            )
+
+            ctk.CTkLabel(
+                priority_frame,
+                text="PRIORITY",
+                font=("Arial", 10, "bold"),
+                text_color="gray"
+            ).pack(padx=10, pady=(5, 0), anchor="w")
+
+            priority_colors = {
+                "Low": "#4CAF50",
+                "Medium": "#E0A030",
+                "High": "#D9534F"
+            }
+
+            ctk.CTkLabel(
+                priority_frame,
+                text=task.priority,
+                font=("Arial", 12, "bold"),
+                text_color=priority_colors.get(
+                    task.priority,
+                    "gray"
+                )
+            ).pack(padx=10, pady=(0, 5), anchor="w")
+
+            # -------------------------
+            # Action buttons
+            # -------------------------
+
+            actions = ctk.CTkFrame(
+                card,
+                fg_color="transparent"
+            )
+
+            actions.pack(
+                fill="x",
+                padx=12,
+                pady=(5, 10)
+            )
+
+            description_button = ctk.CTkButton(
+                actions,
+                text="View Description",
+                width=130,
+                command=lambda t=task: self.show_description(t)
+            )
+
+            description_button.pack(side="left")
+
             delete_button = ctk.CTkButton(
-                frame,
+                actions,
                 text="Delete",
-                width=70,
+                width=80,
                 fg_color="#B22222",
                 hover_color="#8B0000",
                 command=lambda tid=task.task_id:
                 self.delete_task(tid)
             )
 
-            delete_button.pack(
-                side="right",
-                padx=10
-            )
+            delete_button.pack(side="right")
+
+        # -------------------------
+        # Task statistics
+        # -------------------------
 
         completed_count = sum(
             1 for task in tasks if task.completed
         )
 
+        pending_count = len(tasks) - completed_count
+
         self.status_label.configure(
             text=(
                 f"Total: {len(tasks)} | "
                 f"Completed: {completed_count} | "
-                f"Pending: {len(tasks) - completed_count}"
+                f"Pending: {pending_count}"
             )
         )
 
@@ -256,8 +443,6 @@ class PlannerView(ctk.CTk):
     # -------------------------
     # Thread event processing
     # -------------------------
-
-    import queue
 
     def process_events(self):
 
