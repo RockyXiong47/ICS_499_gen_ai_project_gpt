@@ -1,46 +1,62 @@
-import json
 from pathlib import Path
 
-from src.models.Task import Task
+from models.Planner import Planner
+from models.Task import Task
+from parser_exporter.JsonExporter import JsonExporter
+from parser_exporter.JsonParser import JsonParser
 
 
 class PlannerStorage:
 
-    def __init__(self, filename="data/planner.json"):
-        self.filename = Path(filename)
+    def __init__(self, filename=None):
 
-    def save(self, planner):
-        self.filename.parent.mkdir(
-            parents=True,
-            exist_ok=True
-        )
+        # Always locate data relative to the project root.
+        project_root = Path(__file__).resolve().parents[1]
 
-        data = [
-            task.to_dict()
-            for task in planner.get_all_tasks()
-        ]
+        if filename is None:
+            filename = project_root / "data" / "planner.json"
 
-        with self.filename.open("w", encoding="utf-8") as file:
-            json.dump(data, file, indent=4)
+        self.filename = Path(filename).resolve()
 
-    def load(self, planner):
+    def save(self, planner: Planner):
+
+        data = {
+            "tasks": [
+                task.to_dict()
+                for task in planner.get_all_tasks()
+            ]
+        }
+
+        JsonExporter.export(data, self.filename)
+
+    def load(self) -> Planner:
+
+        planner = Planner()
+
+        # First launch: no save file exists yet.
         if not self.filename.exists():
-            return
+            self.save(planner)
+            return planner
 
-        with self.filename.open("r", encoding="utf-8") as file:
-            data = json.load(file)
+        # Read JSON using the parser.
+        data = JsonParser.parse(self.filename)
 
-        planner.tasks.clear()
+        if not isinstance(data, dict):
+            raise ValueError("Invalid planner JSON format")
 
-        for item in data:
-            task = Task(
-                task_id=item["task_id"],
-                title=item["title"],
-                description=item["description"],
-                due_date=item["due_date"],
-                priority=item["priority"],
-                completed=item["completed"],
-                created_at=item["created_at"]
-            )
+        tasks_data = data.get("tasks", [])
+
+        if not isinstance(tasks_data, list):
+            raise ValueError("Planner tasks must be a list")
+
+        # Reconstruct task objects.
+        for item in tasks_data:
+
+            if not isinstance(item, dict):
+                raise ValueError("Invalid task entry")
+
+            task = Task.from_dict(item)
 
             planner.add_task(task)
+
+        return planner

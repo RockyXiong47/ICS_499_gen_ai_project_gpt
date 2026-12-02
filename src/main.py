@@ -3,8 +3,8 @@
 
 import customtkinter as ctk
 
-from view_model.PlannerViewModel import PlannerViewModel
 from view.PlannerView import PlannerView
+from view_model.PlannerViewModel import PlannerViewModel
 
 
 def main():

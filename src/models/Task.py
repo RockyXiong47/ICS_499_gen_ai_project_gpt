@@ -1,12 +1,13 @@
 
 
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-import uuid
 
 
 @dataclass
 class Task:
+
     title: str
     description: str = ""
     due_date: str = ""
@@ -28,6 +29,7 @@ class Task:
         self.completed = False
 
     def to_dict(self):
+
         return {
             "task_id": self.task_id,
             "title": self.title,
@@ -40,4 +42,16 @@ class Task:
 
     @classmethod
     def from_dict(cls, data):
-        return cls(**data)
+
+        return cls(
+            task_id=data.get("task_id", str(uuid.uuid4())),
+            title=data["title"],
+            description=data.get("description", ""),
+            due_date=data.get("due_date", ""),
+            priority=data.get("priority", "Medium"),
+            completed=data.get("completed", False),
+            created_at=data.get(
+                "created_at",
+                datetime.now().isoformat()
+            )
+        )

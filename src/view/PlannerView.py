@@ -2,8 +2,6 @@ import queue
 
 import customtkinter as ctk
 
-from view_model.PlannerViewModel import PlannerViewModel
-
 
 class PlannerView(ctk.CTk):
 

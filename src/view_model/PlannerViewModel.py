@@ -1,11 +1,11 @@
 
 
-import threading
-import queue
 import copy
+import queue
+import threading
 
-from models.Task import Task
 from models.Planner import Planner
+from models.Task import Task
 from storage.PlannerStorage import PlannerStorage
 
 
@@ -38,10 +38,11 @@ class PlannerViewModel:
         if self.started:
             return
 
-        self.started = True
-
-        # Load existing data before accepting user changes.
+        # Load data before starting the background worker.
         self.load_data()
+
+        self.stop_event.clear()
+        self.save_event.clear()
 
         self.save_thread = threading.Thread(
             target=self._save_worker,
@@ -50,6 +51,7 @@ class PlannerViewModel:
         )
 
         self.save_thread.start()
+        self.started = True
 
     def load_data(self):
 
@@ -59,10 +61,19 @@ class PlannerViewModel:
             with self.lock:
                 self.planner = loaded_planner
 
+            print(f"Loaded {self.planner.get_task_count()} tasks")
+            print(f"Save file: {self.storage.filename}")
+
             self.events.put(("loaded", None))
 
         except (OSError, ValueError, TypeError, KeyError) as error:
-            self.events.put(("error", f"Loading failed: {error}"))
+
+            print(f"Planner loading error: {error}")
+
+            self.events.put((
+                "error",
+                f"Loading failed: {error}"
+            ))
 
     # -------------------------
     # Task operations
@@ -149,7 +160,7 @@ class PlannerViewModel:
 
     def _save_worker(self):
 
-        while True:
+        while not self.stop_event.is_set():
 
             self.save_event.wait()
 
@@ -164,12 +175,18 @@ class PlannerViewModel:
 
                 self.storage.save(snapshot)
 
+                print("Planner saved successfully")
+
                 self.events.put(("saved", None))
 
-            except (OSError, TypeError, ValueError) as error:
-                self.events.put(
-                    ("error", f"Saving failed: {error}")
-                )
+            except (OSError, ValueError, TypeError) as error:
+
+                print(f"Planner saving error: {error}")
+
+                self.events.put((
+                    "error",
+                    f"Saving failed: {error}"
+                ))
 
             # If another save was requested during the save,
             # save_event remains set and the next iteration runs.
