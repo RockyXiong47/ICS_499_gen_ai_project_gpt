@@ -191,7 +191,7 @@ class PlannerViewModel:
         self.save_event.set()
 
         if self.save_thread:
-            self.save_thread.join(timeout=5)
+            self.save_thread.join()
 
         # Perform a final synchronous save to ensure the
         # latest planner snapshot is persisted.

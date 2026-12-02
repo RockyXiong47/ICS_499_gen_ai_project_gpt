@@ -1,5 +1,4 @@
-
-# view/PlannerView.py
+import queue
 
 import customtkinter as ctk
 
@@ -211,11 +210,12 @@ class PlannerView(ctk.CTk):
     # Thread event processing
     # -------------------------
 
+    import queue
+
     def process_events(self):
 
         try:
             while True:
-
                 event, message = self.view_model.events.get_nowait()
 
                 if event in ("loaded", "updated"):
@@ -231,14 +231,10 @@ class PlannerView(ctk.CTk):
                         text=message
                     )
 
-        except Exception as error:
-            import queue
-
-            if not isinstance(error, queue.Empty):
-                raise
+        except queue.Empty:
+            pass
 
         self.after(100, self.process_events)
-
     # -------------------------
     # Application shutdown
     # -------------------------
