@@ -1,6 +1,7 @@
 import queue
 import tkinter as tk
 from datetime import datetime
+from tkinter import messagebox
 
 import customtkinter as ctk
 
@@ -89,6 +90,128 @@ class PlannerView(ctk.CTk):
 
         self.add_button.pack(pady=10)
 
+        # -------------------------
+        # Search and filter toolbar
+        # -------------------------
+
+        self.toolbar = ctk.CTkFrame(self)
+        self.toolbar.pack(
+            fill="x",
+            padx=20,
+            pady=10
+        )
+
+        # Search field.
+        self.search_input = ctk.CTkEntry(
+            self.toolbar,
+            placeholder_text="Search tasks..."
+        )
+
+        self.search_input.pack(
+            fill="x",
+            padx=10,
+            pady=10
+        )
+
+        self.search_input.bind(
+            "<KeyRelease>",
+            lambda event: self.refresh_tasks()
+        )
+
+        # Filter controls.
+        self.filter_frame = ctk.CTkFrame(
+            self.toolbar,
+            fg_color="transparent"
+        )
+
+        self.filter_frame.pack(
+            fill="x",
+            padx=10,
+            pady=5
+        )
+
+        # Status filter.
+        self.status_filter = ctk.CTkOptionMenu(
+            self.filter_frame,
+            values=[
+                "All",
+                "Pending",
+                "Completed"
+            ],
+            command=lambda value: self.refresh_tasks()
+        )
+
+        self.status_filter.pack(
+            side="left",
+            padx=5
+        )
+
+        # Priority filter.
+        self.priority_filter = ctk.CTkOptionMenu(
+            self.filter_frame,
+            values=[
+                "All",
+                "Low",
+                "Medium",
+                "High"
+            ],
+            command=lambda value: self.refresh_tasks()
+        )
+
+        self.priority_filter.pack(
+            side="left",
+            padx=5
+        )
+
+        # Date filter.
+        self.date_filter = ctk.CTkOptionMenu(
+            self.filter_frame,
+            values=[
+                "All",
+                "Overdue",
+                "Due Today",
+                "Upcoming",
+                "No Deadline"
+            ],
+            command=lambda value: self.refresh_tasks()
+        )
+
+        self.date_filter.pack(
+            side="left",
+            padx=5
+        )
+
+        # Sort selection.
+        self.sort_filter = ctk.CTkOptionMenu(
+            self.filter_frame,
+            values=[
+                "Newest First",
+                "Due Date",
+                "Name",
+                "Priority"
+            ],
+            command=lambda value: self.refresh_tasks()
+        )
+
+        self.sort_filter.pack(
+            side="right",
+            padx=5
+        )
+
+        self.undo_button = ctk.CTkButton(
+            self,
+            text="Undo Last Delete",
+            command=self.undo_delete,
+            state="disabled",
+            width=150
+        )
+
+        self.undo_button.pack(
+            anchor="e",
+            padx=20,
+            pady=5
+        )
+
         # Task list.
         self.task_frame = ctk.CTkScrollableFrame(
             self,
@@ -120,17 +243,135 @@ class PlannerView(ctk.CTk):
 
         title = self.task_input.get()
         description = self.description_input.get()
+        due_date = self.date_input.get().strip()
         priority = self.priority_input.get()
 
         success = self.view_model.add_task(
             title=title,
             description=description,
+            due_date=due_date,
             priority=priority
         )
 
         if success:
             self.task_input.delete(0, "end")
             self.description_input.delete(0, "end")
+            self.date_input.delete(0, "end")
+
+    def edit_task(self, task):
+
+        edit_window = ctk.CTkToplevel(self)
+
+        edit_window.title("Edit Task")
+        edit_window.geometry("450x500")
+        edit_window.transient(self)
+        edit_window.grab_set()
+
+        # Task title.
+        ctk.CTkLabel(
+            edit_window,
+            text="Task Title"
+        ).pack(pady=(15, 5))
+
+        title_input = ctk.CTkEntry(
+            edit_window,
+            width=350
+        )
+
+        title_input.pack(pady=5)
+        title_input.insert(0, task.title)
+
+        # Description.
+        ctk.CTkLabel(
+            edit_window,
+            text="Description"
+        ).pack(pady=(10, 5))
+
+        description_input = ctk.CTkTextbox(
+            edit_window,
+            width=350,
+            height=120
+        )
+
+        description_input.pack(pady=5)
+
+        description_input.insert(
+            "1.0",
+            task.description
+        )
+
+        # Due date.
+        ctk.CTkLabel(
+            edit_window,
+            text="Due Date (YYYY-MM-DD)"
+        ).pack(pady=(10, 5))
+
+        date_input = ctk.CTkEntry(
+            edit_window,
+            width=350,
+            placeholder_text="YYYY-MM-DD"
+        )
+
+        date_input.pack(pady=5)
+        date_input.insert(0, task.due_date)
+
+        # Priority.
+        ctk.CTkLabel(
+            edit_window,
+            text="Priority"
+        ).pack(pady=(10, 5))
+
+        priority_input = ctk.CTkOptionMenu(
+            edit_window,
+            values=["Low", "Medium", "High"]
+        )
+
+        priority_input.pack(pady=5)
+        priority_input.set(task.priority)
+
+        # Save changes.
+        def save_changes():
+
+            success = self.view_model.edit_task(
+                task_id=task.task_id,
+                title=title_input.get(),
+                description=description_input.get(
+                    "1.0",
+                    "end-1c"
+                ),
+                due_date=date_input.get().strip(),
+                priority=priority_input.get()
+            )
+
+            if success:
+                edit_window.destroy()
+
+            else:
+                messagebox.showerror(
+                    "Invalid Task",
+                    "Please enter a valid title and date."
+                )
+
+        save_button = ctk.CTkButton(
+            edit_window,
+            text="Save Changes",
+            command=save_changes
+        )
+
+        save_button.pack(pady=20)
+
+    def undo_delete(self):
+
+        success = self.view_model.undo_delete()
+
+        if not success:
+            return
+
+        self.undo_button.configure(
+            state="normal" if self.view_model.can_undo() else "disabled"
+        )
+
+        self.refresh_tasks()
 
     def set_task_completed(self, task_id, completed):
 
@@ -191,7 +432,13 @@ class PlannerView(ctk.CTk):
         for widget in self.task_frame.winfo_children():
             widget.destroy()
 
-        tasks = self.view_model.get_tasks()
+        tasks = self.view_model.get_filtered_tasks(
+            search_text=self.search_input.get(),
+            status_filter=self.status_filter.get(),
+            priority_filter=self.priority_filter.get(),
+            date_filter=self.date_filter.get(),
+            sort_by=self.sort_filter.get()
+        )
 
         for task in tasks:
 
@@ -257,6 +504,13 @@ class PlannerView(ctk.CTk):
                 header,
                 text=status,
                 text_color="#4CAF50" if task.completed else "#E0A030"
+            )
+
+            self.status_label.configure(
+                text=(
+                    f"Showing {len(tasks)} of "
+                    f"{self.view_model.get_task_count()} tasks"
+                )
             )
 
             status_label.pack(side="right", padx=5)
@@ -389,6 +643,18 @@ class PlannerView(ctk.CTk):
 
             description_button.pack(side="left")
 
+            edit_button = ctk.CTkButton(
+                actions,
+                text="Edit",
+                width=80,
+                command=lambda t=task: self.edit_task(t)
+            )
+
+            edit_button.pack(
+                side="right",
+                padx=5
+            )
+
             delete_button = ctk.CTkButton(
                 actions,
                 text="Delete",
@@ -448,23 +714,56 @@ class PlannerView(ctk.CTk):
 
         try:
             while True:
+
                 event, message = self.view_model.events.get_nowait()
 
                 if event in ("loaded", "updated"):
                     self.refresh_tasks()
 
+                elif event == "deleted":
+
+                    self.undo_button.configure(
+                        state="normal"
+                    )
+
+                    self.status_label.configure(
+                        text=f"Deleted: {message}"
+                    )
+
+                elif event == "restored":
+
+                    self.undo_button.configure(
+                        state=(
+                            "normal"
+                            if self.view_model.can_undo()
+                            else "disabled"
+                        )
+                    )
+
+                    self.refresh_tasks()
+
+                    self.status_label.configure(
+                        text=f"Restored: {message}"
+                    )
+
                 elif event == "saved":
+
                     self.status_label.configure(
                         text="All changes saved"
                     )
 
                 elif event == "error":
+
                     self.status_label.configure(
                         text=message
                     )
 
+
         except queue.Empty:
+
             pass
+
+            # Schedule exactly one future event check.
 
         self.after(100, self.process_events)
     # -------------------------
