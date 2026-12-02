@@ -1,9 +1,9 @@
 import queue
-
 import tkinter as tk
-import customtkinter as ctk
-from tkinter import messagebox
 from datetime import datetime
+
+import customtkinter as ctk
+
 
 class PlannerView(ctk.CTk):
 
