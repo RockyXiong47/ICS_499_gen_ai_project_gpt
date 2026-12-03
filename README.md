@@ -192,7 +192,3 @@ Potential future enhancements include:
 - Persistent deletion history.
 - Improved task statistics and progress tracking.
 - Customizable application themes.
-
-## License
-
-This project was developed as part of a Gen AI project. Add a license here if the project is distributed publicly.
